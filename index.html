@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lazuna Chicken — Inventory SO & Monitoring Expired</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+    .tab-active {
+      color: #dc2626;
+      border-bottom: 3px solid #dc2626;
+      font-weight: 700;
+      background-color: #fef2f2;
+    }
+    .readonly-box {
+      background-color: #f1f5f9;
+      color: #334155;
+      cursor: not-allowed;
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { transform: translate(-50%, 20px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- HEADER -->
+  <header class="bg-red-600 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-amber-400 text-red-900 font-black flex items-center justify-center text-xl shadow-sm shrink-0">L</div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base sm:text-lg leading-tight truncate">Lazuna Chicken</h1>
+          <p class="text-[11px] text-red-100 leading-tight truncate">Inventory Stock Opname &amp; Monitoring Expired</p>
+        </div>
+      </div>
+      <div class="flex flex-col items-end shrink-0">
+        <span class="text-[10px] sm:text-[11px] bg-red-700/90 border border-red-400/50 px-2.5 py-0.5 rounded-full font-semibold">41 Store • 109 Item • 127 PIC</span>
+        <span class="text-[10px] text-emerald-200 font-medium mt-0.5" id="connection-badge">● Terhubung Google Sheet</span>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="bg-white text-slate-600 border-b border-slate-200 shadow-sm">
+      <div class="max-w-5xl mx-auto flex text-xs sm:text-sm font-medium">
+        <button onclick="switchTab('form')" id="tab-form" class="flex-1 py-3 px-2 text-center tab-active transition">
+          📝 Input SO
+        </button>
+        <button onclick="switchTab('bucket')" id="tab-bucket" class="flex-1 py-3 px-2 text-center hover:text-red-600 transition">
+          🧺 Bucket (<span id="bucket-badge">0</span>)
+        </button>
+        <button onclick="switchTab('data')" id="tab-data" class="flex-1 py-3 px-2 text-center hover:text-red-600 transition">
+          📊 Monitoring (<span id="count-badge">0</span>)
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-3 sm:px-4 pt-4 sm:pt-6 space-y-5">
+
+    <!-- ==================== TAB 1: FORM INPUT ==================== -->
+    <section id="panel-form" class="space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+          <div>
+            <h2 class="font-bold text-slate-800 text-base sm:text-lg">Form Input Stock Opname &amp; Expired</h2>
+            <p class="text-[11px] text-slate-500">Pilih Store, PIC, dan Item. Masukkan ke <b>Bucket</b> dulu sebelum Simpan Final ke Google Sheet.</p>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg" id="live-clock"></span>
+        </div>
+
+        <form id="soForm" class="space-y-4" onsubmit="handleAddToBucket(event)">
+          <!-- BARIS 1: STORE & AREA -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label for="storeSelect" class="block text-xs font-bold text-slate-700 mb-1">1. Nama Store <span class="text-red-500">*</span></label>
+              <select id="storeSelect" required onchange="onStoreChange()"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none">
+                <option value="">-- Pilih Nama Store (41 Store) --</option>
+              </select>
+            </div>
+            <div>
+              <label for="areaInput" class="block text-xs font-bold text-slate-700 mb-1">Area (Kota/Kab.)</label>
+              <input id="areaInput" type="text" readonly placeholder="Otomatis terisi..."
+                class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold readonly-box outline-none" />
+            </div>
+          </div>
+
+          <!-- BARIS 2: PIC PENGINPUT & JABATAN -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label for="picSelect" class="block text-xs font-bold text-slate-700 mb-1">
+                2. Nama Lengkap PIC (SM / ASM / LOD Aktif) <span class="text-red-500">*</span>
+              </label>
+              <select id="picSelect" required onchange="onPicChange()"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none">
+                <option value="">-- Pilih Nama Lengkap PIC (127 Aktif) --</option>
+              </select>
+              <p class="text-[10px] text-slate-400 mt-1">Hanya menampilkan karyawan berstatus <b>AKTIF</b> dengan jabatan SM, ASM, atau LOD (termasuk OJT).</p>
+            </div>
+            <div>
+              <label for="jabatanInput" class="block text-xs font-bold text-slate-700 mb-1">Jabatan PIC</label>
+              <input id="jabatanInput" type="text" readonly placeholder="Otomatis terisi..."
+                class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold readonly-box outline-none" />
+            </div>
+          </div>
+
+          <hr class="border-slate-100" />
+
+          <!-- BARIS 3: ITEM BAHAN BAKU -->
+          <div>
+            <label for="itemSelect" class="block text-xs font-bold text-slate-700 mb-1">
+              3. Item Bahan Baku (109 Item Database Konversi) <span class="text-red-500">*</span>
+            </label>
+            <select id="itemSelect" required onchange="onItemChange()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none">
+              <option value="">-- Pilih Item Bahan Baku --</option>
+            </select>
+            <div id="itemMeta" class="hidden mt-2 flex flex-wrap gap-1.5 text-[11px]"></div>
+          </div>
+
+          <!-- BARIS 4: KALKULATOR KONVERSI QTY (GOOGLE CURRENCY STYLE) -->
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-3.5 sm:p-4 space-y-2.5">
+            <p class="text-xs font-bold text-slate-700">4. Jumlah Stock Opname &amp; Konversi Satuan Gudang</p>
+
+            <!-- Input Qty SO Store -->
+            <div class="flex rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-red-500 focus-within:border-red-500">
+              <input id="qtyInput" type="number" step="any" min="0.0001" required placeholder="Masukkan Qty..."
+                oninput="calculateConversion()"
+                class="flex-1 min-w-0 px-3.5 py-2.5 text-base font-bold text-slate-800 outline-none" />
+              <span id="uomSoLabel"
+                class="bg-slate-100 border-l border-slate-200 px-3 sm:px-4 py-2.5 text-xs font-bold text-slate-700 flex items-center justify-center min-w-[96px] shrink-0">
+                SATUAN
+              </span>
+            </div>
+
+            <!-- Pemisah Konversi -->
+            <div class="flex items-center justify-center gap-2 text-slate-400 text-[11px] font-semibold">
+              <span class="h-px bg-slate-200 flex-1"></span>
+              <span class="bg-white border border-slate-200 rounded-full px-3 py-0.5 text-slate-600 shadow-xs">= Konversi Otomatis ↓</span>
+              <span class="h-px bg-slate-200 flex-1"></span>
+            </div>
+
+            <!-- Output Read-Only Satuan Gudang -->
+            <div class="flex rounded-xl border border-slate-200 overflow-hidden readonly-box">
+              <input id="qtyConverted" type="text" readonly value="0"
+                class="flex-1 min-w-0 px-3.5 py-2.5 text-base font-bold text-slate-700 bg-transparent outline-none cursor-not-allowed" />
+              <span id="uomGudangLabel"
+                class="bg-slate-200/80 border-l border-slate-300 px-3 sm:px-4 py-2.5 text-xs font-bold text-slate-600 flex items-center justify-center min-w-[96px] shrink-0">
+                GUDANG
+              </span>
+            </div>
+            <p id="conversionFormulaText" class="text-[11px] text-slate-500">Pilih item bahan baku untuk melihat rumus konversi otomatis.</p>
+          </div>
+
+          <!-- BARIS 5: TANGGAL EXPIRED & STATUS KETERANGAN (<3 BULAN KRITIS, >=3 BULAN AMAN) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="expDate" class="block text-xs font-bold text-slate-700 mb-1">5. Tanggal Expired <span class="text-red-500">*</span></label>
+              <input id="expDate" type="date" required onchange="updateExpStatus()"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-red-500 outline-none" />
+              <p id="expDetailText" class="text-[11px] mt-1 text-slate-500 font-medium"></p>
+            </div>
+            <div>
+              <label for="expStatusBox" class="block text-xs font-bold text-slate-700 mb-1">Status Keterangan Expired</label>
+              <input id="expStatusBox" type="text" readonly placeholder="Otomatis: KRITIS / MASIH AMAN"
+                class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-black text-center readonly-box outline-none tracking-wide" />
+              <p class="text-[10px] text-slate-400 mt-1">Batas aturan: <b>&lt; 3 bulan = KRITIS</b> • <b>≥ 3 bulan = MASIH AMAN</b></p>
+            </div>
+          </div>
+
+          <!-- BARIS 6: CATATAN -->
+          <div>
+            <label for="noteInput" class="block text-xs font-bold text-slate-700 mb-1">6. Catatan (Opsional)</label>
+            <input id="noteInput" type="text" placeholder="Contoh: Kemasan tersegel, chiller belakang / rak atas"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:ring-2 focus:ring-red-500 outline-none" />
+          </div>
+
+          <!-- TOMBOL TAMBAH KE BUCKET -->
+          <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+            <button type="submit" id="btnAddBucket"
+              class="flex-1 bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white font-bold py-3 px-4 rounded-xl shadow-sm transition text-sm">
+              + Tambah ke Bucket (Draft)
+            </button>
+            <button type="button" id="btnCancelEdit" onclick="cancelEdit()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-4 rounded-xl text-sm">
+              Batal Edit
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- RINGKASAN MINI BUCKET DI BAWAH FORM -->
+      <div id="miniBucketCard" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-sm font-bold text-amber-900">🧺 Ada <span id="miniBucketCount">0</span> item di Bucket (Draft)</p>
+          <p class="text-xs text-amber-700">Periksa kembali sebelum mengirim secara final ke Google Sheet.</p>
+        </div>
+        <button onclick="switchTab('bucket')" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition">
+          Lihat &amp; Simpan Final →
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: BUCKET (KERANJANG DRAFT) ==================== -->
+    <section id="panel-bucket" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="font-bold text-slate-800 text-base sm:text-lg">🧺 Bucket / Draft Stock Opname</h2>
+            <p class="text-xs text-slate-500">Periksa semua hasil inputan di bawah ini sebelum dikirim secara final ke Google Sheet.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="clearBucket()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg transition">
+              Kosongkan
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI MINI BUCKET -->
+        <div class="grid grid-cols-3 gap-2.5 text-center">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-slate-500 uppercase">Total Draft</p>
+            <p class="text-lg font-black text-slate-800" id="kpi-bucket-total">0</p>
+          </div>
+          <div class="bg-red-50 border border-red-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-red-600 uppercase">Kritis</p>
+            <p class="text-lg font-black text-red-700" id="kpi-bucket-kritis">0</p>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-emerald-600 uppercase">Masih Aman</p>
+            <p class="text-lg font-black text-emerald-700" id="kpi-bucket-aman">0</p>
+          </div>
+        </div>
+
+        <!-- TABEL BUCKET -->
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                <th class="p-2.5">Store / Area</th>
+                <th class="p-2.5">PIC / Jabatan</th>
+                <th class="p-2.5">Item</th>
+                <th class="p-2.5 text-right">Qty SO</th>
+                <th class="p-2.5 text-right">Konv. Gudang</th>
+                <th class="p-2.5">Tgl Expired</th>
+                <th class="p-2.5">Status</th>
+                <th class="p-2.5 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="bucketBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- TOMBOL SIMPAN FINAL -->
+        <button id="btnSubmitFinal" onclick="openConfirmModal()"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold py-3.5 px-4 rounded-xl shadow-sm transition text-sm">
+          🚀 Simpan Final ke Database Google Sheet (<span id="btnFinalCount">0</span> Item)
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: MONITORING ==================== -->
+    <section id="panel-data" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="font-bold text-slate-800 text-base sm:text-lg">📊 Monitoring Data SO &amp; Expired</h2>
+            <p class="text-xs text-slate-500">Data tersimpan permanen di Google Sheet (maks. 500 terbaru) &amp; cadangan lokal.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="fetchFromGoogleSheet()" id="btnRefreshCloud" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+              🔄 Refresh Cloud
+            </button>
+            <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+              ⬇ Ekspor CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI MONITORING -->
+        <div class="grid grid-cols-3 gap-2.5 text-center">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-slate-500 uppercase">Total Input</p>
+            <p class="text-lg font-black text-slate-800" id="kpi-total">0</p>
+          </div>
+          <div class="bg-red-50 border border-red-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-red-600 uppercase">Kritis</p>
+            <p class="text-lg font-black text-red-700" id="kpi-kritis">0</p>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+            <p class="text-[10px] font-semibold text-emerald-600 uppercase">Masih Aman</p>
+            <p class="text-lg font-black text-emerald-700" id="kpi-aman">0</p>
+          </div>
+        </div>
+
+        <!-- FILTER -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input id="searchData" type="text" oninput="renderRecordsTable()" placeholder="Cari nama store, PIC, atau item..."
+            class="rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-red-500" />
+          <select id="filterStatus" onchange="renderRecordsTable()"
+            class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white outline-none focus:ring-2 focus:ring-red-500">
+            <option value="ALL">Semua Status Expired</option>
+            <option value="KRITIS">KRITIS (&lt; 3 bulan)</option>
+            <option value="MASIH AMAN">MASIH AMAN (≥ 3 bulan)</option>
+          </select>
+        </div>
+
+        <!-- TABEL MONITORING -->
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                <th class="p-2.5">Waktu / Batch</th>
+                <th class="p-2.5">Store / Area</th>
+                <th class="p-2.5">PIC / Jabatan</th>
+                <th class="p-2.5">Item</th>
+                <th class="p-2.5 text-right">Qty SO</th>
+                <th class="p-2.5 text-right">Konv. Gudang</th>
+                <th class="p-2.5">Tgl Expired</th>
+                <th class="p-2.5">Status</th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL KONFIRMASI SIMPAN FINAL -->
+  <div id="confirmModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0">🚀</div>
+        <div>
+          <h3 class="font-bold text-slate-800 text-base">Konfirmasi Simpan Final</h3>
+          <p class="text-xs text-slate-600 mt-1">
+            Anda akan mengirim <b id="modalItemCount">0</b> item dari Bucket secara permanen ke <b>Google Sheet Lazuna Chicken</b>. Pastikan seluruh Qty &amp; Tanggal Expired sudah benar.
+          </p>
+        </div>
+      </div>
+      <div class="flex gap-2 justify-end pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">Batal</button>
+        <button onclick="submitFinalToGoogleSheet()" id="btnConfirmSend" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">
+          Ya, Kirim Sekarang
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg toast-enter whitespace-nowrap"></div>
+
+  <script>
+    // =====================================================
+    // URL GOOGLE APPS SCRIPT (/exec) ANDA
+    // =====================================================
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbypv4tOuS9zIfIeHVjeq5HVbeOhzLcihD2bz1cGER5lCXLtBvcfyW4uqOFl3FDeIdzA9A/exec";
+
+    // MASTER DATA RESMI
+    const STORES_DATA = [{"store": "PERDOS", "area": "Makassar"}, {"store": "TALASALAPANG", "area": "Makassar"}, {"store": "BTP", "area": "Makassar"}, {"store": "PERINTIS VII", "area": "Makassar"}, {"store": "PACCERAKKANG", "area": "Makassar"}, {"store": "TAMALATE", "area": "Makassar"}, {"store": "DG.TATA", "area": "Makassar"}, {"store": "ANTANG", "area": "Makassar"}, {"store": "GOA RIA", "area": "Makassar"}, {"store": "SUNU", "area": "Makassar"}, {"store": "PANAKKUKANG", "area": "Makassar"}, {"store": "MAPPAODDANG", "area": "Makassar"}, {"store": "ABDESIR", "area": "Makassar"}, {"store": "RAPPOCINI", "area": "Makassar"}, {"store": "TINUMBU", "area": "Makassar"}, {"store": "SAMATA", "area": "Gowa"}, {"store": "AGUS SALIM", "area": "Gowa"}, {"store": "BARUGA", "area": "Makassar"}, {"store": "BTP BLOK E", "area": "Makassar"}, {"store": "CENDRAWASIH", "area": "Makassar"}, {"store": "URIP", "area": "Makassar"}, {"store": "PALLANGGA", "area": "Gowa"}, {"store": "PETTUADAE", "area": "Maros"}, {"store": "BONTOA", "area": "Maros"}, {"store": "URIP 286", "area": "Makassar"}, {"store": "VILLA MUTIARA", "area": "Makassar"}, {"store": "PAJJAIANG", "area": "Makassar"}, {"store": "HAMZY", "area": "Makassar"}, {"store": "BULUKUMBA", "area": "Bulukumba"}, {"store": "ANDI DJEMMA", "area": "Makassar"}, {"store": "MANNURUKI", "area": "Makassar"}, {"store": "BATUA RAYA", "area": "Makassar"}, {"store": "SULTAN HASANUDDIN", "area": "Makassar"}, {"store": "NIPA-NIPA", "area": "Makassar"}, {"store": "HERTASNING AROEPPALA", "area": "Makassar"}, {"store": "ALAUDDIN", "area": "Makassar"}, {"store": "TAMALATE 2", "area": "Makassar"}, {"store": "KERUNG-KERUNG", "area": "Makassar"}, {"store": "BUNG", "area": "Makassar"}, {"store": "BANTAENG", "area": "Bantaeng"}, {"store": "PERINTIS DAYA", "area": "Makassar"}];
+    const PICS_DATA   = [{"nama": "A MUH FADHIL MUFADDHAL", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "A ST ASYIFAH NABILA RAMADHANI", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "A YUSUF MUHAMMAD", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "A. ABDULLAH SAM", "jabatan": "STORE MANAGER"}, {"nama": "A. HAADI PRIMA RAFI", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "A. KURNIAWAL", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "A. NURWAHIDAH", "jabatan": "STORE MANAGER (OJT)"}, {"nama": "A. YUSRIL IKHSA MAHENDRA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ABD WAHIDIN MA'RUF", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ABD. RAHMAT HIDAYAT", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ABDUL HIBBAN NAZIH", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ABDURRACHMAN M ILYAS", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "AGUNG SETIAWAN", "jabatan": "STORE MANAGER (OJT)"}, {"nama": "AHMAD RISALDY", "jabatan": "STORE MANAGER"}, {"nama": "ALDHI RAMADHANI", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "AMIL MU'MININ", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "ANANDA RISWANA", "jabatan": "STORE MANAGER (OJT)"}, {"nama": "ANAS AHMAD", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ANDI ALIWARMAN", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ANDI ICHSAN", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "ANDI MUTIAH MUGHNIY", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "ANDI RESYAH ANUGRAH PUTRA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ANDI SANDI NURRAHMATULLAH", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ANDIKA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ANDIKA DWI PRASETYO", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ANDY RUSTAM", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ASLAN.RUSLAN", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ASRINDA", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "AWALUDDIN", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "DEA NATASYA AULIA S", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "DELA ADELIA S", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "DESI NIRMALA SARI", "jabatan": "STORE MANAGER"}, {"nama": "DIAN RAMADHAN", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "EBEN HALDY KUOLEN MANSIHUR", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "ERLANGGA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "ERLANGGA THEOFORUS IMANUEL", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "EVI WAHYUNI", "jabatan": "STORE MANAGER"}, {"nama": "FADLI", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "FERDI SAPUTRA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "FIRA", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "FIRMANSYAH", "jabatan": "STORE MANAGER"}, {"nama": "FITRA RAMADHAN PUTRA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "FITRI BS", "jabatan": "STORE MANAGER"}, {"nama": "FLODIANUS CENCO", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "FUAD HASAN", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "GUNAWAN", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "HARIANTO", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "HATA KHAIRUL MUHLAS", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "HERIAWAN", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "IKHWANSYAH", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "IKSANUL HAIRIL TAQWA", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "INDAR", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "IRFAN", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "IRMAWATI", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "IRWAN", "jabatan": "STORE MANAGER"}, {"nama": "JESICA GABRIELA RUMONDOR", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "KHUSNUL KHATIMAH", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "M ANUGRAH JURIANSYAH", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "M RIDWAN", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "M SAHAR SYAHRIL", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "M. FADHIL MA'RUF", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "M. GUNAWAN ADE SAPUTRA S", "jabatan": "STORE MANAGER"}, {"nama": "M. RAFLI HIDAYATULLAH", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "M. RIJAL. S", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "MASNI", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "MAULANA HIJJAS", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MEGAWATI", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "MUH ARYA ARIFAT K", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH FAUZAN DWI PUTRA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH ILHAM", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH KAFRAWI NUR ADNAN", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH RESKY BIMA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH RIDWANSYAH", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH RIFAL SAPUTRA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH RIVAI", "jabatan": "STORE MANAGER"}, {"nama": "MUH. ADE TAUFAN MOKA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH. AGUNG MAULANA RUKKA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH. AIDIL AKBAR", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "MUH. ARDIANSYAH PUTRA", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "MUH. ARGA", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "MUH. ARYUL SUBHI NUR", "jabatan": "STORE MANAGER (OJT)"}, {"nama": "MUH. FAHREZA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH. FEBRIANSYAH F", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUH. NUR WAHYUDI RANA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUHAMMAD ADAM", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUHAMMAD ALFIAN PELU", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUHAMMAD ROBI", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUHAMMAD SYAHRUL", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "MUTMAINNA", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "NABILA NURSUCI MAHARANI", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "NIS YUMNALAILI SYARIF", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "NOVRIADI TODING", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "NUR FITRIANI LESTARI", "jabatan": "STORE MANAGER"}, {"nama": "NUR HASNI HANDAYANI", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "NUR HIKMAH S", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "NURANDINA DEWI PIRAMITHA", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "NURHIDAYAT ISDAR", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "NURUL AKBAR", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "NURUL ELVIRA NURAZIZAH", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "PUTRI ASTRI UTARI", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "RAHMAT HIDAYAT", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "RAHMAT S", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "RAMADANI", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "RAMLI", "jabatan": "ASSISTANT STORE MANAGER"}, {"nama": "RENO", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "RISMA", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "RUQAYYAH", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "RUSLIADI", "jabatan": "STORE MANAGER (OJT)"}, {"nama": "SAHRAN MUBARAQ", "jabatan": "STORE MANAGER"}, {"nama": "SHALAHUDDIN AL'AYYUBI", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "SRI PUTRI WULANDARI", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "SUFFIAAN", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "SUPRIADI", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "SURTINA", "jabatan": "LEADER ON DUTY (KP)"}, {"nama": "SYAHRUL", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "SYAHRUL ABD. KADIR", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "SYAHRUL AHMAD", "jabatan": "STORE MANAGER"}, {"nama": "TAUFAN RAMDAN", "jabatan": "STORE MANAGER"}, {"nama": "VARO BAYU OKTARA", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "WAHYUDI P", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "WINDA LESTARI", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "YAYAN DINIARTI", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "YIZREEL FREDICO MANGALLA'", "jabatan": "LEADER ON DUTY (KD)"}, {"nama": "YOSAFAT BONGGALAYUK", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "ZAINUL MUTTAKIN", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "ZUL MUBIN", "jabatan": "ASSISTANT STORE MANAGER (OJT)"}, {"nama": "ZULHAEDIR AR", "jabatan": "ASSISTANT STORE MANAGER"}];
+    const ITEMS_DATA  = [{"no": 1, "katFin": "-", "katBom": "NON BOM", "katPeng": "DAILY", "nama": "AIR GALON", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "ML", "qtyStoreEsb": 19000.0, "uomStoreEsb": "ML", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 5.2631578947368424e-05}, {"no": 2, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "DAILY", "nama": "AYAM POTONG", "uomSo": "POTONG", "qtyKonvEsb": 1.0, "uomKonvEsb": "POTONG", "qtyStoreEsb": 1.0, "uomStoreEsb": "POTONG", "qtyGudangEsb": 1.0, "uomGudangEsb": "POTONG", "factor": 1.0}, {"no": 3, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "DAILY", "nama": "AYAM SETENGAH UTUH", "uomSo": "POTONG", "qtyKonvEsb": 0.5, "uomKonvEsb": "EKOR", "qtyStoreEsb": 0.5, "uomStoreEsb": "EKOR", "qtyGudangEsb": 0.5, "uomGudangEsb": "EKOR", "factor": 0.5}, {"no": 4, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "DAILY", "nama": "AYAM UTUH", "uomSo": "EKOR", "qtyKonvEsb": 1.0, "uomKonvEsb": "EKOR", "qtyStoreEsb": 1.0, "uomStoreEsb": "EKOR", "qtyGudangEsb": 1.0, "uomGudangEsb": "EKOR", "factor": 1.0}, {"no": 5, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "DAILY", "nama": "DAUN JERUK", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 1.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "GRAM", "factor": 1.0}, {"no": 6, "katFin": "-", "katBom": "NON BOM", "katPeng": "DAILY", "nama": "ES KRISTAL", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 18000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "BAG", "factor": 5.555555555555556e-05}, {"no": 7, "katFin": "-", "katBom": "NON BOM", "katPeng": "DAILY", "nama": "GAS 12 KG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 8, "katFin": "-", "katBom": "NON BOM", "katPeng": "DAILY", "nama": "GAS 3 KG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 9, "katFin": "-", "katBom": "NON BOM", "katPeng": "DAILY", "nama": "GAS 5,5 KG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 10, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "DAILY", "nama": "JERUK NIPIS", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 1000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "KG", "factor": 0.001}, {"no": 11, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "DAILY", "nama": "LOMBOK", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 1000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "KG", "factor": 0.001}, {"no": 12, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "AIR MINERAL 220 ML", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 48.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.020833333333333332}, {"no": 13, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "AIR MINERAL 600 ML", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 24.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.041666666666666664}, {"no": 14, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "AIR MINERAL 700 ML", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 12.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.08333333333333333}, {"no": 15, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "BAHAN SAMBAL LASUNA", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 10.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.1}, {"no": 16, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "BAHAN SAMBAL SPESIAL", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 10.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.1}, {"no": 17, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "BAWANG MERAH", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 1000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "KG", "factor": 0.001}, {"no": 18, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "BAWANG PUTIH", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 1000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "KG", "factor": 0.001}, {"no": 19, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "BERAS", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 25000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "KARUNG", "factor": 4e-05}, {"no": 20, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "BLACKCURRANT", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 20.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.05}, {"no": 21, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "CAIRAN PEMBERSIH LANTAI", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 5500.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 0.0001818181818181818}, {"no": 22, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "CAIRAN PEMBERSIH TOILET", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 900.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 0.0011111111111111111}, {"no": 23, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "ES KRIM COKELAT", "uomSo": "GRAM", "qtyKonvEsb": 0.9, "uomKonvEsb": "ML", "qtyStoreEsb": 10000.0, "uomStoreEsb": "ML", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 9e-05}, {"no": 24, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "ES KRIM VANILLA", "uomSo": "GRAM", "qtyKonvEsb": 0.9, "uomKonvEsb": "ML", "qtyStoreEsb": 10000.0, "uomStoreEsb": "ML", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 9e-05}, {"no": 25, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "GARPU PLASTIK", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 100.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.01}, {"no": 26, "katFin": "-", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "GAS PORTABLE", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 27, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "GELAS CUP ES KRIM", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 50.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.02}, {"no": 28, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "GELAS CUP MINUMAN", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 2000.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.0005}, {"no": 29, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "GREENTEA", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 200.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.005}, {"no": 30, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "GULA PASIR", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 50000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "KARUNG", "factor": 2e-05}, {"no": 31, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "ISI STAPLES", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 10.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.1}, {"no": 32, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "ISOLASI KECIL", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 12.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.08333333333333333}, {"no": 33, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "JAMUR ENOKI", "uomSo": "PACK", "qtyKonvEsb": 1.0, "uomKonvEsb": "PACK", "qtyStoreEsb": 50.0, "uomStoreEsb": "PACK", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.02}, {"no": 34, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KABEL TIS", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 100.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.01}, {"no": 35, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KANTONG AYAM MENTAH PAGI", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 50.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.02}, {"no": 36, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KANTONG AYAM MENTAH SORE", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 50.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.02}, {"no": 37, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KANTONG BESAR", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 500.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "IKAT", "factor": 0.002}, {"no": 38, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KANTONG JUMBO", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 500.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "IKAT", "factor": 0.002}, {"no": 39, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KANTONG KECIL", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 560.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "IKAT", "factor": 0.0017857142857142857}, {"no": 40, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KANTONG SAMPAH HITAM", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 50.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "IKAT", "factor": 0.02}, {"no": 41, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KANTONG SAMPAH WARNA WARNI", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 30.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "IKAT", "factor": 0.03333333333333333}, {"no": 42, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KANTONG SEDANG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 200.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "IKAT", "factor": 0.005}, {"no": 43, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "KARDUS AYAM SEMESTA", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 50.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.02}, {"no": 44, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "KARDUS KECIL", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 200.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.005}, {"no": 45, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "KARDUS SEDANG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 300.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.0033333333333333335}, {"no": 46, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KARET", "uomSo": "PACK", "qtyKonvEsb": 1.0, "uomKonvEsb": "PACK", "qtyStoreEsb": 1.0, "uomStoreEsb": "PACK", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 1.0}, {"no": 47, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "KECAP", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 6000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 0.00016666666666666666}, {"no": 48, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "KEJU", "uomSo": "POTONG", "qtyKonvEsb": 1.0, "uomKonvEsb": "POTONG", "qtyStoreEsb": 72.0, "uomStoreEsb": "POTONG", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.013888888888888888}, {"no": 49, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "KENTANG SHOESTRING", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 2500.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.0004}, {"no": 50, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "KERTAS NASI", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 5000.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.0002}, {"no": 51, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "KERTAS THERMAL", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 100.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.01}, {"no": 52, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "KERUPUK", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 120.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.008333333333333333}, {"no": 53, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "LEMON TEA", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 54, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "MARINASI", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 5700.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.00017543859649122806}, {"no": 55, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "MIE GORENG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 40.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.025}, {"no": 56, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "MIE KOREAN SPICY GORENG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 40.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.025}, {"no": 57, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "MINYAK GORENG", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "ML", "qtyStoreEsb": 18000.0, "uomStoreEsb": "ML", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 5.555555555555556e-05}, {"no": 58, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "MOZARELLA", "uomSo": "POTONG", "qtyKonvEsb": 1.0, "uomKonvEsb": "POTONG", "qtyStoreEsb": 81.0, "uomStoreEsb": "POTONG", "qtyGudangEsb": 1.0, "uomGudangEsb": "BALOK", "factor": 0.012345679012345678}, {"no": 59, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "NOTA", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 25.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "BUKU", "factor": 0.04}, {"no": 60, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "NUTRISARI JERUK NIPIS", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 40.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.025}, {"no": 61, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "NUTRISARI JERUK PERAS", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 40.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.025}, {"no": 62, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "PAPER BAG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 50.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.02}, {"no": 63, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "PAPER TRAY", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 200.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.005}, {"no": 64, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "PELAPIS NASI BULAT", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 900.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "IKAT", "factor": 0.0011111111111111111}, {"no": 65, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "PELAPIS NASI KOTAK", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 900.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "IKAT", "factor": 0.0011111111111111111}, {"no": 66, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "PELUMAS MESIN ES KRIM", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 67, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "PEMBERSIH KACA", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 68, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "PENGGOSOK PANCI", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 69, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "PLASTIK SAUS", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 100.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.01}, {"no": 70, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "PULPEN", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 71, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "SABUN CUCI PIRING", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 12.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.08333333333333333}, {"no": 72, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "SABUN CUCI TANGAN", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 5250.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 0.00019047619047619048}, {"no": 73, "katFin": "BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "SAUS CHILI JERGEN", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 5500.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 0.0001818181818181818}, {"no": 74, "katFin": "BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "SAUS CHILI POUCH", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 1000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 0.001}, {"no": 75, "katFin": "BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "SAUS CHILI SACHET", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 750.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.0013333333333333333}, {"no": 76, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SAUS KEJU", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 500.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 0.002}, {"no": 77, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SAUS LAVA", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 1000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 0.001}, {"no": 78, "katFin": "BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "SAUS TOMAT SACHET", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 25.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.04}, {"no": 79, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SEAL CUP", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 2000.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "ROLL", "factor": 0.0005}, {"no": 80, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SEDOTAN DINE IN", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 250.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.004}, {"no": 81, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SEDOTAN TAKE AWAY", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 500.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.002}, {"no": 82, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SENDOK ES KRIM", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 100.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.01}, {"no": 83, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "SENDOK PLASTIK", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 100.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.01}, {"no": 84, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "SPONS", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 85, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "STANDING POUCH", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 100.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.01}, {"no": 86, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SUSU SKM KALENG", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 490.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 0.0020408163265306124}, {"no": 87, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SUSU UHT COKELAT 105 ML", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 40.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.025}, {"no": 88, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SUSU UHT FULL CREAM 105 ML", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 40.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.025}, {"no": 89, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SUSU UHT STRAWBERRY 105 ML", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 40.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.025}, {"no": 90, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "TEH HITAM", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 1000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.001}, {"no": 91, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "TEH MELATI", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 400.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.0025}, {"no": 92, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "TEPUNG CRISPY", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 20000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "KARUNG", "factor": 5e-05}, {"no": 93, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "THAITEA", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 400.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 0.0025}, {"no": 94, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "THINWALL SAUS 35 ML", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 50.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.02}, {"no": 95, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "THINWALL SAUS 60 ML", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 50.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.02}, {"no": 96, "katFin": "PERLENGKAPAN", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "TISSUE", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 48.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.020833333333333332}, {"no": 97, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "TRAY SAMBAL", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 600.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.0016666666666666668}, {"no": 98, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "TOTEBAG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 99, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "TUMBLER", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}, {"no": 100, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "MIE CUP MINI AYAM BAWANG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 12.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.08333333333333333}, {"no": 101, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "MIE CUP MINI BASO", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 12.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.08333333333333333}, {"no": 102, "katFin": "NON BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "MIE CUP MINI SOTO AYAM", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 12.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "DUS", "factor": 0.08333333333333333}, {"no": 103, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "KULIT AYAM", "uomSo": "GRAM", "qtyKonvEsb": 1.0, "uomKonvEsb": "GRAM", "qtyStoreEsb": 1000.0, "uomStoreEsb": "GRAM", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.001}, {"no": 104, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "BAKSO GORENG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 10.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.1}, {"no": 105, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "PANGSIT GORENG", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 10.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.1}, {"no": 106, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "TAHU BAKSO", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 10.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.1}, {"no": 107, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "PAPER BAG LAZUNA X KAKU", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 50.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.02}, {"no": 108, "katFin": "BAHAN BAKU", "katBom": "BOM", "katPeng": "WEEKLY", "nama": "SAMBAL KAKU", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 10.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PACK", "factor": 0.1}, {"no": 109, "katFin": "NON BAHAN BAKU", "katBom": "NON BOM", "katPeng": "WEEKLY", "nama": "LUNCH BOX", "uomSo": "PCS", "qtyKonvEsb": 1.0, "uomKonvEsb": "PCS", "qtyStoreEsb": 1.0, "uomStoreEsb": "PCS", "qtyGudangEsb": 1.0, "uomGudangEsb": "PCS", "factor": 1.0}];
+
+    let bucket = JSON.parse(localStorage.getItem('lazuna_so_bucket_v5') || '[]');
+    let records = JSON.parse(localStorage.getItem('lazuna_so_records_v5') || '[]');
+    let editingBucketId = null;
+
+    function init() {
+      // Populate 41 Stores
+      const storeSel = document.getElementById('storeSelect');
+      STORES_DATA.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.store;
+        opt.textContent = s.store;
+        storeSel.appendChild(opt);
+      });
+
+      // Populate 127 Active PICs
+      const picSel = document.getElementById('picSelect');
+      PICS_DATA.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.nama;
+        opt.textContent = p.nama;
+        picSel.appendChild(opt);
+      });
+
+      // Populate 109 Items
+      const itemSel = document.getElementById('itemSelect');
+      ITEMS_DATA.forEach(it => {
+        const opt = document.createElement('option');
+        opt.value = it.no;
+        opt.textContent = `${it.no}. ${it.nama}`;
+        itemSel.appendChild(opt);
+      });
+
+      updateClock();
+      setInterval(updateClock, 1000);
+      renderBucketTable();
+      renderRecordsTable();
+      fetchFromGoogleSheet(true);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('live-clock').textContent =
+        now.toLocaleString('id-ID', { timeZone: 'Asia/Makassar', dateStyle: 'medium', timeStyle: 'short' }) + ' WITA';
+    }
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-50 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg toast-enter whitespace-nowrap ${isError ? 'bg-red-600' : 'bg-slate-900'}`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    function switchTab(tab) {
+      ['form', 'bucket', 'data'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`tab-${t}`).classList.toggle('tab-active', t === tab);
+      });
+      if (tab === 'data') fetchFromGoogleSheet(true);
+    }
+
+    function onStoreChange() {
+      const val = document.getElementById('storeSelect').value;
+      const found = STORES_DATA.find(s => s.store === val);
+      document.getElementById('areaInput').value = found ? found.area : '';
+    }
+
+    function onPicChange() {
+      const val = document.getElementById('picSelect').value;
+      const found = PICS_DATA.find(p => p.nama === val);
+      document.getElementById('jabatanInput').value = found ? found.jabatan : '';
+    }
+
+    function onItemChange() {
+      const no = parseInt(document.getElementById('itemSelect').value);
+      const item = ITEMS_DATA.find(i => i.no === no);
+      const meta = document.getElementById('itemMeta');
+      if (!item) {
+        document.getElementById('uomSoLabel').textContent = 'SATUAN';
+        document.getElementById('uomGudangLabel').textContent = 'GUDANG';
+        document.getElementById('conversionFormulaText').textContent = 'Pilih item bahan baku untuk melihat rumus konversi otomatis.';
+        document.getElementById('qtyConverted').value = '0';
+        meta.classList.add('hidden');
+        return;
+      }
+      document.getElementById('uomSoLabel').textContent = item.uomSo;
+      document.getElementById('uomGudangLabel').textContent = item.uomGudangEsb;
+      document.getElementById('conversionFormulaText').textContent =
+        `Rumus: ${item.qtyStoreEsb.toLocaleString('id-ID')} ${item.uomSo} ≈ ${item.qtyGudangEsb} ${item.uomGudangEsb}`;
+      meta.innerHTML = `<span class="bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full font-semibold">${item.katPeng}</span>
+                        <span class="bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full font-semibold">${item.katBom}</span>`;
+      meta.classList.remove('hidden');
+      calculateConversion();
+    }
+
+    function calculateConversion() {
+      const no = parseInt(document.getElementById('itemSelect').value);
+      const item = ITEMS_DATA.find(i => i.no === no);
+      const qty = parseFloat(document.getElementById('qtyInput').value) || 0;
+      if (!item) { document.getElementById('qtyConverted').value = '0'; return; }
+      const result = qty * item.factor;
+      document.getElementById('qtyConverted').value = Number(result.toFixed(4)).toLocaleString('id-ID', { maximumFractionDigits: 4 });
+    }
+
+    // Aturan: < 3 bulan dari hari ini = KRITIS, >= 3 bulan = MASIH AMAN
+    function evaluateExpStatus(dateStr) {
+      if (!dateStr) return { status: '', label: '', days: 0 };
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const exp = new Date(dateStr + 'T00:00:00');
+      const threeMonthsLater = new Date(today);
+      threeMonthsLater.setMonth(threeMonthsLater.getMonth() + 3);
+      const diffDays = Math.round((exp - today) / 86400000);
+
+      if (exp < threeMonthsLater) {
+        return {
+          status: 'KRITIS',
+          label: diffDays < 0 ? `Sudah lewat ${Math.abs(diffDays)} hari` : `Sisa ${diffDays} hari (< 3 bulan)`,
+          days: diffDays
+        };
+      } else {
+        return {
+          status: 'MASIH AMAN',
+          label: `Sisa ${diffDays} hari (≥ 3 bulan)`,
+          days: diffDays
+        };
+      }
+    }
+
+    function updateExpStatus() {
+      const val = document.getElementById('expDate').value;
+      const box = document.getElementById('expStatusBox');
+      const txt = document.getElementById('expDetailText');
+      if (!val) {
+        box.value = '';
+        box.className = 'w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-black text-center readonly-box outline-none tracking-wide';
+        txt.textContent = '';
+        return;
+      }
+      const ev = evaluateExpStatus(val);
+      box.value = ev.status;
+      txt.textContent = ev.label;
+      if (ev.status === 'KRITIS') {
+        box.className = 'w-full rounded-xl border-2 border-red-400 bg-red-50 text-red-700 px-3 py-2.5 text-sm font-black text-center cursor-not-allowed outline-none tracking-wide';
+      } else {
+        box.className = 'w-full rounded-xl border-2 border-emerald-400 bg-emerald-50 text-emerald-700 px-3 py-2.5 text-sm font-black text-center cursor-not-allowed outline-none tracking-wide';
+      }
+    }
+
+    function handleAddToBucket(e) {
+      e.preventDefault();
+      const store = document.getElementById('storeSelect').value;
+      const area = document.getElementById('areaInput').value;
+      const pic = document.getElementById('picSelect').value;
+      const jabatan = document.getElementById('jabatanInput').value;
+      const itemNo = parseInt(document.getElementById('itemSelect').value);
+      const item = ITEMS_DATA.find(i => i.no === itemNo);
+      const qtySo = parseFloat(document.getElementById('qtyInput').value) || 0;
+      const qtyGudang = Number((qtySo * item.factor).toFixed(4));
+      const expDate = document.getElementById('expDate').value;
+      const ev = evaluateExpStatus(expDate);
+      const note = document.getElementById('noteInput').value.trim() || '-';
+
+      const entry = {
+        id: editingBucketId || Date.now(),
+        store, area, pic, jabatan,
+        itemNo: item.no,
+        item: item.nama,
+        qtySo, uomSo: item.uomSo,
+        qtyGudang, uomGudang: item.uomGudangEsb,
+        expDate,
+        statusExp: ev.status,
+        note
+      };
+
+      if (editingBucketId) {
+        const idx = bucket.findIndex(b => b.id === editingBucketId);
+        if (idx !== -1) bucket[idx] = entry;
+        editingBucketId = null;
+        document.getElementById('btnAddBucket').textContent = '+ Tambah ke Bucket (Draft)';
+        document.getElementById('btnCancelEdit').classList.add('hidden');
+        showToast('Perubahan draft di Bucket disimpan.');
+      } else {
+        bucket.push(entry);
+        showToast(`"${item.nama}" ditambahkan ke Bucket!`);
+      }
+
+      localStorage.setItem('lazuna_so_bucket_v5', JSON.stringify(bucket));
+      renderBucketTable();
+
+      // Reset hanya bagian Item, Qty, Expired, Catatan (Store & PIC tetap agar input cepat)
+      document.getElementById('itemSelect').value = '';
+      document.getElementById('qtyInput').value = '';
+      document.getElementById('expDate').value = '';
+      document.getElementById('noteInput').value = '';
+      onItemChange();
+      updateExpStatus();
+    }
+
+    function editBucketItem(id) {
+      const entry = bucket.find(b => b.id === id);
+      if (!entry) return;
+      editingBucketId = id;
+      document.getElementById('storeSelect').value = entry.store;
+      onStoreChange();
+      document.getElementById('picSelect').value = entry.pic;
+      onPicChange();
+      document.getElementById('itemSelect').value = entry.itemNo;
+      onItemChange();
+      document.getElementById('qtyInput').value = entry.qtySo;
+      calculateConversion();
+      document.getElementById('expDate').value = entry.expDate;
+      updateExpStatus();
+      document.getElementById('noteInput').value = entry.note === '-' ? '' : entry.note;
+
+      document.getElementById('btnAddBucket').textContent = '💾 Simpan Perubahan Draft';
+      document.getElementById('btnCancelEdit').classList.remove('hidden');
+      switchTab('form');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+      editingBucketId = null;
+      document.getElementById('btnAddBucket').textContent = '+ Tambah ke Bucket (Draft)';
+      document.getElementById('btnCancelEdit').classList.add('hidden');
+      document.getElementById('itemSelect').value = '';
+      document.getElementById('qtyInput').value = '';
+      document.getElementById('expDate').value = '';
+      document.getElementById('noteInput').value = '';
+      onItemChange();
+      updateExpStatus();
+    }
+
+    function removeBucketItem(id) {
+      bucket = bucket.filter(b => b.id !== id);
+      localStorage.setItem('lazuna_so_bucket_v5', JSON.stringify(bucket));
+      renderBucketTable();
+      showToast('Item dihapus dari Bucket.');
+    }
+
+    function clearBucket() {
+      if (!bucket.length) return;
+      if (!confirm('Kosongkan seluruh item di dalam Bucket?')) return;
+      bucket = [];
+      localStorage.setItem('lazuna_so_bucket_v5', '[]');
+      renderBucketTable();
+      showToast('Bucket dikosongkan.');
+    }
+
+    function renderBucketTable() {
+      const tbody = document.getElementById('bucketBody');
+      const total = bucket.length;
+      const kritis = bucket.filter(b => b.statusExp === 'KRITIS').length;
+      const aman = total - kritis;
+
+      document.getElementById('bucket-badge').textContent = total;
+      document.getElementById('miniBucketCount').textContent = total;
+      document.getElementById('btnFinalCount').textContent = total;
+      document.getElementById('kpi-bucket-total').textContent = total;
+      document.getElementById('kpi-bucket-kritis').textContent = kritis;
+      document.getElementById('kpi-bucket-aman').textContent = aman;
+      document.getElementById('miniBucketCard').classList.toggle('hidden', total === 0);
+      document.getElementById('btnSubmitFinal').disabled = total === 0;
+
+      if (!total) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400">Bucket masih kosong. Tambahkan item dari tab <b>Input SO</b>.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = bucket.map(b => {
+        const badgeCls = b.statusExp === 'KRITIS'
+          ? 'bg-red-100 text-red-700 border-red-200'
+          : 'bg-emerald-100 text-emerald-700 border-emerald-200';
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-2.5"><div class="font-bold">${b.store}</div><div class="text-[10px] text-slate-500">${b.area}</div></td>
+          <td class="p-2.5"><div class="font-semibold">${b.pic}</div><div class="text-[10px] text-slate-500">${b.jabatan}</div></td>
+          <td class="p-2.5 font-medium">${b.item}</td>
+          <td class="p-2.5 text-right whitespace-nowrap">${b.qtySo} ${b.uomSo}</td>
+          <td class="p-2.5 text-right whitespace-nowrap font-bold text-slate-700">${b.qtyGudang} ${b.uomGudang}</td>
+          <td class="p-2.5 whitespace-nowrap">${b.expDate}</td>
+          <td class="p-2.5 whitespace-nowrap"><span class="border px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${b.statusExp}</span></td>
+          <td class="p-2.5 text-center whitespace-nowrap">
+            <button onclick="editBucketItem(${b.id})" class="text-blue-600 hover:underline font-bold mr-2">Edit</button>
+            <button onclick="removeBucketItem(${b.id})" class="text-red-500 hover:text-red-700 font-bold">✕</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openConfirmModal() {
+      if (!bucket.length) return;
+      document.getElementById('modalItemCount').textContent = bucket.length;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+
+    // KIRIM FINAL KE GOOGLE SHEET (/exec)
+    async function submitFinalToGoogleSheet() {
+      const btn = document.getElementById('btnConfirmSend');
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ items: bucket })
+        });
+        const result = await res.json();
+        if (result.status !== 'ok') {
+          throw new Error(result.message || 'Gagal menyimpan ke Google Sheet');
+        }
+
+        // Simpan juga ke cache lokal Monitoring
+        const nowStr = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' });
+        bucket.forEach(b => {
+          records.unshift({
+            ID_Batch: result.batchId || 'LOCAL',
+            Timestamp_WITA: nowStr,
+            Store: b.store,
+            Area: b.area,
+            PIC: b.pic,
+            Jabatan: b.jabatan,
+            Item_Barang: b.item,
+            Qty_SO: b.qtySo,
+            UOM_SO: b.uomSo,
+            Qty_Gudang: b.qtyGudang,
+            UOM_Gudang: b.uomGudang,
+            Tgl_Expired: b.expDate,
+            Status_Expired: b.statusExp,
+            Catatan: b.note
+          });
+        });
+        localStorage.setItem('lazuna_so_records_v5', JSON.stringify(records));
+
+        // Kosongkan Bucket
+        bucket = [];
+        localStorage.setItem('lazuna_so_bucket_v5', '[]');
+        renderBucketTable();
+        renderRecordsTable();
+        closeConfirmModal();
+        showToast(`✅ Berhasil menyimpan ${result.savedCount} item ke Google Sheet!`);
+        switchTab('data');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal kirim ke Google Sheet: ' + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ya, Kirim Sekarang';
+      }
+    }
+
+    // AMBIL DATA TERBARU DARI GOOGLE SHEET (MULTI-USER MONITORING)
+    async function fetchFromGoogleSheet(silent = false) {
+      const btn = document.getElementById('btnRefreshCloud');
+      const badge = document.getElementById('connection-badge');
+      if (btn) btn.textContent = 'Memuat...';
+      try {
+        const res = await fetch(SCRIPT_URL);
+        const result = await res.json();
+        if (result.status === 'ok' && Array.isArray(result.data)) {
+          records = result.data;
+          localStorage.setItem('lazuna_so_records_v5', JSON.stringify(records));
+          renderRecordsTable();
+          if (badge) badge.textContent = '● Terhubung Google Sheet';
+          if (!silent) showToast(`Data Monitoring diperbarui (${records.length} baris).`);
+        }
+      } catch (err) {
+        if (badge) badge.textContent = '● Mode Offline (Cache)';
+        if (!silent) showToast('Tidak bisa memuat cloud, menampilkan cache lokal.', true);
+      } finally {
+        if (btn) btn.textContent = '🔄 Refresh Cloud';
+      }
+    }
+
+    function formatDateCell(val) {
+      if (!val) return '-';
+      const s = String(val);
+      return s.includes('T') ? s.slice(0, 10) : s;
+    }
+
+    function renderRecordsTable() {
+      const tbody = document.getElementById('recordsBody');
+      const q = (document.getElementById('searchData').value || '').toLowerCase();
+      const f = document.getElementById('filterStatus').value;
+
+      const total = records.length;
+      const kritis = records.filter(r => String(r.Status_Expired || '').toUpperCase() === 'KRITIS').length;
+      const aman = records.filter(r => String(r.Status_Expired || '').toUpperCase() === 'MASIH AMAN').length;
+
+      document.getElementById('count-badge').textContent = total;
+      document.getElementById('kpi-total').textContent = total;
+      document.getElementById('kpi-kritis').textContent = kritis;
+      document.getElementById('kpi-aman').textContent = aman;
+
+      const filtered = records.filter(r => {
+        const store = String(r.Store || '').toLowerCase();
+        const pic = String(r.PIC || '').toLowerCase();
+        const item = String(r.Item_Barang || '').toLowerCase();
+        const st = String(r.Status_Expired || '').toUpperCase();
+        const matchQ = store.includes(q) || pic.includes(q) || item.includes(q);
+        return matchQ && (f === 'ALL' || st === f);
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400">Belum ada data Stock Opname yang tersimpan.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const st = String(r.Status_Expired || '-').toUpperCase();
+        const badgeCls = st === 'KRITIS'
+          ? 'bg-red-100 text-red-700 border-red-200'
+          : 'bg-emerald-100 text-emerald-700 border-emerald-200';
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-2.5 whitespace-nowrap"><div class="font-bold text-slate-700">${r.ID_Batch || '-'}</div><div class="text-[10px] text-slate-400">${r.Timestamp_WITA || ''}</div></td>
+          <td class="p-2.5"><div class="font-bold">${r.Store || '-'}</div><div class="text-[10px] text-slate-500">${r.Area || '-'}</div></td>
+          <td class="p-2.5"><div class="font-semibold">${r.PIC || '-'}</div><div class="text-[10px] text-slate-500">${r.Jabatan || '-'}</div></td>
+          <td class="p-2.5 font-medium">${r.Item_Barang || '-'}</td>
+          <td class="p-2.5 text-right whitespace-nowrap">${r.Qty_SO ?? 0} ${r.UOM_SO || ''}</td>
+          <td class="p-2.5 text-right whitespace-nowrap font-bold text-slate-700">${r.Qty_Gudang ?? 0} ${r.UOM_Gudang || ''}</td>
+          <td class="p-2.5 whitespace-nowrap">${formatDateCell(r.Tgl_Expired)}</td>
+          <td class="p-2.5 whitespace-nowrap"><span class="border px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${st}</span></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function exportCSV() {
+      if (!records.length) return showToast('Belum ada data untuk diekspor.', true);
+      const header = ['ID_Batch','Timestamp_WITA','Store','Area','PIC','Jabatan','Item_Barang','Qty_SO','UOM_SO','Qty_Gudang','UOM_Gudang','Tgl_Expired','Status_Expired','Catatan'];
+      const rows = records.map(r => header.map(k => `"${String(r[k] ?? '').replace(/"/g,'""')}"`).join(','));
+      const blob = new Blob([header.join(',') + '\n' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `SO_Expired_Lazuna_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+    }
+
+    init();
+  </script>
+</body>
+</html>
