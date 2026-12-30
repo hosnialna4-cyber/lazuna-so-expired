@@ -50,6 +50,28 @@
     .chart-scroll {
       overflow-x: auto;
       overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    .ms-dropdown {
+      position: relative;
+    }
+    .ms-panel {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      min-width: 220px;
+      z-index: 40;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.75rem;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+      padding: 0.5rem;
+    }
+    .ms-list {
+      max-height: 240px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
   </style>
 </head>
@@ -111,15 +133,27 @@
           </div>
         </div>
 
-        <!-- 3 FILTER UTAMA: STORE, TANGGAL EXPIRED, ITEM BAHAN BAKU -->
+        <!-- 3 FILTER UTAMA (MULTI-PILIHAN): STORE, TANGGAL EXPIRED, ITEM BAHAN BAKU -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <div>
-            <label for="dashFilterStore" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Filter Store</label>
-            <select id="dashFilterStore" onchange="renderDashboard()"
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white outline-none focus:ring-2 focus:ring-red-500">
-              <option value="ALL">Semua Store (41)</option>
-            </select>
+          <!-- Multi-Select Store -->
+          <div class="ms-dropdown" id="ms-dashStore">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Filter Store (Multi)</label>
+            <button type="button" onclick="toggleMsPanel('dashStore')"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white text-left flex items-center justify-between gap-2 hover:border-slate-400 focus:ring-2 focus:ring-red-500 outline-none">
+              <span id="ms-label-dashStore" class="truncate font-medium text-slate-700">Semua Store (41)</span>
+              <span class="text-slate-400 text-[10px] shrink-0">▼</span>
+            </button>
+            <div id="ms-panel-dashStore" class="ms-panel hidden">
+              <input type="text" placeholder="Cari store..." oninput="filterMsList('dashStore', this.value)"
+                class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs mb-1.5 outline-none focus:ring-2 focus:ring-red-500" />
+              <div class="flex items-center justify-between text-[10px] font-bold px-1 mb-1 pb-1 border-b border-slate-100">
+                <button type="button" onclick="msSelectAll('dashStore', true)" class="text-blue-600 hover:underline">Pilih Semua</button>
+                <button type="button" onclick="msSelectAll('dashStore', false)" class="text-red-600 hover:underline">Bersihkan</button>
+              </div>
+              <div id="ms-list-dashStore" class="ms-list space-y-0.5 text-xs"></div>
+            </div>
           </div>
+
           <div>
             <label for="dashFilterExpStart" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Tgl Expired (Dari)</label>
             <input id="dashFilterExpStart" type="date" onchange="renderDashboard()"
@@ -130,12 +164,24 @@
             <input id="dashFilterExpEnd" type="date" onchange="renderDashboard()"
               class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white outline-none focus:ring-2 focus:ring-red-500" />
           </div>
-          <div>
-            <label for="dashFilterItem" class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Filter Item Bahan Baku</label>
-            <select id="dashFilterItem" onchange="renderDashboard()"
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white outline-none focus:ring-2 focus:ring-red-500">
-              <option value="ALL">Semua Item (109)</option>
-            </select>
+
+          <!-- Multi-Select Item -->
+          <div class="ms-dropdown" id="ms-dashItem">
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Filter Item Bahan Baku (Multi)</label>
+            <button type="button" onclick="toggleMsPanel('dashItem')"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white text-left flex items-center justify-between gap-2 hover:border-slate-400 focus:ring-2 focus:ring-red-500 outline-none">
+              <span id="ms-label-dashItem" class="truncate font-medium text-slate-700">Semua Item (109)</span>
+              <span class="text-slate-400 text-[10px] shrink-0">▼</span>
+            </button>
+            <div id="ms-panel-dashItem" class="ms-panel hidden">
+              <input type="text" placeholder="Cari item..." oninput="filterMsList('dashItem', this.value)"
+                class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs mb-1.5 outline-none focus:ring-2 focus:ring-red-500" />
+              <div class="flex items-center justify-between text-[10px] font-bold px-1 mb-1 pb-1 border-b border-slate-100">
+                <button type="button" onclick="msSelectAll('dashItem', true)" class="text-blue-600 hover:underline">Pilih Semua</button>
+                <button type="button" onclick="msSelectAll('dashItem', false)" class="text-red-600 hover:underline">Bersihkan</button>
+              </div>
+              <div id="ms-list-dashItem" class="ms-list space-y-0.5 text-xs"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -437,14 +483,38 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <input id="searchData" type="text" oninput="resetMonitoringLimitAndRender()" placeholder="Cari store, PIC, atau item..."
             class="rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-red-500" />
-          <select id="monFilterStore" onchange="resetMonitoringLimitAndRender()"
-            class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white outline-none focus:ring-2 focus:ring-red-500">
-            <option value="ALL">Semua Store</option>
-          </select>
-          <select id="monFilterItem" onchange="resetMonitoringLimitAndRender()"
-            class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white outline-none focus:ring-2 focus:ring-red-500">
-            <option value="ALL">Semua Item</option>
-          </select>
+          <div class="ms-dropdown" id="ms-monStore">
+            <button type="button" onclick="toggleMsPanel('monStore')"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white text-left flex items-center justify-between gap-2 hover:border-slate-400 focus:ring-2 focus:ring-red-500 outline-none">
+              <span id="ms-label-monStore" class="truncate font-medium text-slate-700">Semua Store</span>
+              <span class="text-slate-400 text-[10px] shrink-0">▼</span>
+            </button>
+            <div id="ms-panel-monStore" class="ms-panel hidden">
+              <input type="text" placeholder="Cari store..." oninput="filterMsList('monStore', this.value)"
+                class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs mb-1.5 outline-none focus:ring-2 focus:ring-red-500" />
+              <div class="flex items-center justify-between text-[10px] font-bold px-1 mb-1 pb-1 border-b border-slate-100">
+                <button type="button" onclick="msSelectAll('monStore', true)" class="text-blue-600 hover:underline">Pilih Semua</button>
+                <button type="button" onclick="msSelectAll('monStore', false)" class="text-red-600 hover:underline">Bersihkan</button>
+              </div>
+              <div id="ms-list-monStore" class="ms-list space-y-0.5 text-xs"></div>
+            </div>
+          </div>
+          <div class="ms-dropdown" id="ms-monItem">
+            <button type="button" onclick="toggleMsPanel('monItem')"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white text-left flex items-center justify-between gap-2 hover:border-slate-400 focus:ring-2 focus:ring-red-500 outline-none">
+              <span id="ms-label-monItem" class="truncate font-medium text-slate-700">Semua Item</span>
+              <span class="text-slate-400 text-[10px] shrink-0">▼</span>
+            </button>
+            <div id="ms-panel-monItem" class="ms-panel hidden">
+              <input type="text" placeholder="Cari item..." oninput="filterMsList('monItem', this.value)"
+                class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs mb-1.5 outline-none focus:ring-2 focus:ring-red-500" />
+              <div class="flex items-center justify-between text-[10px] font-bold px-1 mb-1 pb-1 border-b border-slate-100">
+                <button type="button" onclick="msSelectAll('monItem', true)" class="text-blue-600 hover:underline">Pilih Semua</button>
+                <button type="button" onclick="msSelectAll('monItem', false)" class="text-red-600 hover:underline">Bersihkan</button>
+              </div>
+              <div id="ms-list-monItem" class="ms-list space-y-0.5 text-xs"></div>
+            </div>
+          </div>
           <select id="filterStatus" onchange="resetMonitoringLimitAndRender()"
             class="rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white outline-none focus:ring-2 focus:ring-red-500">
             <option value="ALL">Semua Status Expired</option>
@@ -531,19 +601,117 @@
     const MONITORING_PAGE_SIZE = 100;
     let monitoringLimit = MONITORING_PAGE_SIZE;
 
+    // =====================================================
+    // MULTI-SELECT FILTER STATE & HELPERS
+    // =====================================================
+    const msState = {
+      dashStore: { selected: new Set(), options: [], defaultLabel: 'Semua Store (41)', unit: 'Store', onChange: () => renderDashboard() },
+      dashItem:  { selected: new Set(), options: [], defaultLabel: 'Semua Item (109)', unit: 'Item',  onChange: () => renderDashboard() },
+      monStore:  { selected: new Set(), options: [], defaultLabel: 'Semua Store',      unit: 'Store', onChange: () => resetMonitoringLimitAndRender() },
+      monItem:   { selected: new Set(), options: [], defaultLabel: 'Semua Item',       unit: 'Item',  onChange: () => resetMonitoringLimitAndRender() }
+    };
+
+    function renderMsList(key, query = '') {
+      const cfg = msState[key];
+      const listEl = document.getElementById(`ms-list-${key}`);
+      if (!listEl) return;
+      const q = query.trim().toLowerCase();
+      const filtered = cfg.options.filter(opt => opt.toLowerCase().includes(q));
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="text-center text-[11px] text-slate-400 py-3">Tidak ditemukan</div>';
+        return;
+      }
+      listEl.innerHTML = filtered.map(opt => {
+        const checked = cfg.selected.has(opt) ? 'checked' : '';
+        const safeOpt = opt.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        return `<label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-red-50 cursor-pointer select-none">
+          <input type="checkbox" ${checked} data-ms-key="${key}" data-ms-val="${safeOpt}" onchange="toggleMsOption(this)"
+            class="rounded border-slate-300 text-red-600 focus:ring-red-500 shrink-0" />
+          <span class="truncate text-slate-700">${safeOpt}</span>
+        </label>`;
+      }).join('');
+    }
+
+    function updateMsLabel(key) {
+      const cfg = msState[key];
+      const lbl = document.getElementById(`ms-label-${key}`);
+      if (!lbl) return;
+      const cnt = cfg.selected.size;
+      if (cnt === 0) {
+        lbl.textContent = cfg.defaultLabel;
+        lbl.className = 'truncate font-medium text-slate-700';
+      } else if (cnt === 1) {
+        lbl.textContent = Array.from(cfg.selected)[0];
+        lbl.className = 'truncate font-bold text-red-700';
+      } else {
+        lbl.textContent = `${cnt} ${cfg.unit} dipilih`;
+        lbl.className = 'truncate font-bold text-red-700';
+      }
+    }
+
+    function toggleMsPanel(key) {
+      const targetPanel = document.getElementById(`ms-panel-${key}`);
+      const isHidden = targetPanel.classList.contains('hidden');
+      document.querySelectorAll('.ms-panel').forEach(p => p.classList.add('hidden'));
+      if (isHidden) {
+        targetPanel.classList.remove('hidden');
+        const input = targetPanel.querySelector('input[type="text"]');
+        if (input) {
+          input.value = '';
+          renderMsList(key, '');
+          setTimeout(() => input.focus(), 20);
+        }
+      }
+    }
+
+    function filterMsList(key, val) {
+      renderMsList(key, val);
+    }
+
+    function toggleMsOption(cb) {
+      const key = cb.getAttribute('data-ms-key');
+      const val = cb.getAttribute('data-ms-val');
+      const cfg = msState[key];
+      if (cb.checked) cfg.selected.add(val);
+      else cfg.selected.delete(val);
+      updateMsLabel(key);
+      cfg.onChange();
+    }
+
+    function msSelectAll(key, selectAll) {
+      const cfg = msState[key];
+      if (selectAll) {
+        cfg.options.forEach(o => cfg.selected.add(o));
+      } else {
+        cfg.selected.clear();
+      }
+      const panel = document.getElementById(`ms-panel-${key}`);
+      const q = panel ? (panel.querySelector('input[type="text"]')?.value || '') : '';
+      renderMsList(key, q);
+      updateMsLabel(key);
+      cfg.onChange();
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.ms-dropdown')) {
+        document.querySelectorAll('.ms-panel').forEach(p => p.classList.add('hidden'));
+      }
+    });
+
     function init() {
-      // Populate 41 Stores (Form, Dashboard, Monitoring)
+      // Populate 41 Stores (Form + Multi-Select Dashboard & Monitoring)
       const storeSel = document.getElementById('storeSelect');
-      const dashStoreSel = document.getElementById('dashFilterStore');
-      const monStoreSel = document.getElementById('monFilterStore');
+      const storeNames = STORES_DATA.map(s => s.store);
       STORES_DATA.forEach(s => {
-        [storeSel, dashStoreSel, monStoreSel].forEach(sel => {
-          const opt = document.createElement('option');
-          opt.value = s.store;
-          opt.textContent = s.store;
-          sel.appendChild(opt);
-        });
+        const opt = document.createElement('option');
+        opt.value = s.store;
+        opt.textContent = s.store;
+        storeSel.appendChild(opt);
       });
+      msState.dashStore.options = storeNames;
+      msState.monStore.options = storeNames;
+      renderMsList('dashStore');
+      renderMsList('monStore');
 
       // Populate 127 Active PICs
       const picSel = document.getElementById('picSelect');
@@ -554,23 +722,19 @@
         picSel.appendChild(opt);
       });
 
-      // Populate 109 Items (Form, Dashboard, Monitoring)
+      // Populate 109 Items (Form + Multi-Select Dashboard & Monitoring)
       const itemSel = document.getElementById('itemSelect');
-      const dashItemSel = document.getElementById('dashFilterItem');
-      const monItemSel = document.getElementById('monFilterItem');
+      const itemNames = ITEMS_DATA.map(it => it.nama);
       ITEMS_DATA.forEach(it => {
         const opt1 = document.createElement('option');
         opt1.value = it.no;
         opt1.textContent = `${it.no}. ${it.nama}`;
         itemSel.appendChild(opt1);
-
-        [dashItemSel, monItemSel].forEach(sel => {
-          const opt = document.createElement('option');
-          opt.value = it.nama;
-          opt.textContent = it.nama;
-          sel.appendChild(opt);
-        });
       });
+      msState.dashItem.options = itemNames;
+      msState.monItem.options = itemNames;
+      renderMsList('dashItem');
+      renderMsList('monItem');
 
       updateClock();
       setInterval(updateClock, 1000);
@@ -694,10 +858,14 @@
     // DASHBOARD SUMMARY & GRAFIK (SVG MURNI, TANPA CDN)
     // =====================================================
     function resetDashboardFilters() {
-      document.getElementById('dashFilterStore').value = 'ALL';
+      msState.dashStore.selected.clear();
+      msState.dashItem.selected.clear();
+      updateMsLabel('dashStore');
+      updateMsLabel('dashItem');
+      renderMsList('dashStore');
+      renderMsList('dashItem');
       document.getElementById('dashFilterExpStart').value = '';
       document.getElementById('dashFilterExpEnd').value = '';
-      document.getElementById('dashFilterItem').value = 'ALL';
       renderDashboard();
     }
 
@@ -716,18 +884,18 @@
     }
 
     function renderDashboard() {
-      const fStore = document.getElementById('dashFilterStore').value;
-      const fStart = document.getElementById('dashFilterExpStart').value;
-      const fEnd   = document.getElementById('dashFilterExpEnd').value;
-      const fItem  = document.getElementById('dashFilterItem').value;
+      const fStores = msState.dashStore.selected;
+      const fStart  = document.getElementById('dashFilterExpStart').value;
+      const fEnd    = document.getElementById('dashFilterExpEnd').value;
+      const fItems  = msState.dashItem.selected;
 
       const filtered = records.filter(r => {
         const store = String(r.Store || '').trim();
         const item  = String(r.Item_Barang || '').trim();
         const exp   = formatDateCell(r.Tgl_Expired);
 
-        if (fStore !== 'ALL' && store !== fStore) return false;
-        if (fItem  !== 'ALL' && item !== fItem) return false;
+        if (fStores.size > 0 && !fStores.has(store)) return false;
+        if (fItems.size > 0 && !fItems.has(item)) return false;
         if (fStart && (!exp || exp === '-' || exp < fStart)) return false;
         if (fEnd   && (!exp || exp === '-' || exp > fEnd)) return false;
         return true;
@@ -792,55 +960,59 @@
           return { store, count, cumPct: Math.round((cum / kritisCount) * 100) };
         });
 
-        const barW = 42;
-        const gap = 14;
-        const padL = 36;
-        const padR = 40;
+        // Ukuran fixed-proporsional: tidak mengecil saat banyak store di HP, tidak membesar saat hanya 1 store
+        const n = paretoData.length;
+        const barW = n === 1 ? 56 : (n <= 4 ? 50 : 40);
+        const gap = n === 1 ? 0 : (n <= 4 ? 24 : 14);
+        const padL = 28;
+        const padR = 44;
         const padT = 26;
-        const padB = 76;
-        const plotH = 180;
-        const totalW = Math.max(480, padL + padR + paretoData.length * (barW + gap) - gap);
+        const padB = 74;
+        const plotH = 190;
+        const innerW = n * barW + Math.max(0, n - 1) * gap;
+        const totalW = Math.max(n <= 3 ? 280 : 320, padL + padR + innerW);
         const totalH = padT + plotH + padB;
+        const startX = n <= 3 ? padL + Math.round(((totalW - padL - padR) - innerW) / 2) : padL;
 
         const gridLines = [0, 25, 50, 75, 100].map(pct => {
           const y = padT + plotH - (pct / 100) * plotH;
           return `<line x1="${padL}" y1="${y}" x2="${totalW - padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3,3" />
-                  <text x="${totalW - padR + 5}" y="${y + 3}" class="fill-blue-600 text-[9px] font-semibold">${pct}%</text>`;
+                  <text x="${totalW - padR + 6}" y="${y + 3}" class="fill-blue-600 text-[10px] font-semibold">${pct}%</text>`;
         }).join('');
 
         const barsSvg = paretoData.map((d, i) => {
-          const h = Math.max(4, Math.round((d.count / maxStore) * plotH));
-          const x = padL + i * (barW + gap);
+          const h = Math.max(6, Math.round((d.count / maxStore) * plotH));
+          const x = startX + i * (barW + gap);
           const y = padT + (plotH - h);
           const cx = x + barW / 2;
-          const shortStore = d.store.length > 10 ? d.store.slice(0, 10) + '…' : d.store;
+          const shortStore = d.store.length > 11 ? d.store.slice(0, 11) + '…' : d.store;
           return `<g>
             <title>${d.store}: ${d.count} item KRITIS (Kumulatif ${d.cumPct}%)</title>
-            <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="4" fill="#dc2626" opacity="0.9"></rect>
-            <text x="${cx}" y="${y - 5}" text-anchor="middle" class="fill-slate-700 text-[10px] font-bold">${d.count}</text>
-            <text x="${cx}" y="${padT + plotH + 12}" text-anchor="end" transform="rotate(-38 ${cx} ${padT + plotH + 12})" class="fill-slate-600 text-[9px] font-semibold">${shortStore}</text>
+            <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="5" fill="#dc2626" opacity="0.92"></rect>
+            <text x="${cx}" y="${y - 6}" text-anchor="middle" class="fill-slate-800 text-[11px] font-bold">${d.count}</text>
+            <text x="${cx}" y="${padT + plotH + 14}" text-anchor="end" transform="rotate(-35 ${cx} ${padT + plotH + 14})" class="fill-slate-600 text-[10px] font-semibold">${shortStore}</text>
           </g>`;
         }).join('');
 
         const linePoints = paretoData.map((d, i) => {
-          const x = padL + i * (barW + gap) + barW / 2;
+          const x = startX + i * (barW + gap) + barW / 2;
           const y = padT + plotH - (d.cumPct / 100) * plotH;
           return `${x},${y}`;
         }).join(' ');
 
         const dotsSvg = paretoData.map((d, i) => {
-          const x = padL + i * (barW + gap) + barW / 2;
+          const x = startX + i * (barW + gap) + barW / 2;
           const y = padT + plotH - (d.cumPct / 100) * plotH;
-          return `<g>
-            <circle cx="${x}" cy="${y}" r="3.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"></circle>
-          </g>`;
+          return `<circle cx="${x}" cy="${y}" r="4" fill="#2563eb" stroke="#ffffff" stroke-width="1.5"></circle>`;
         }).join('');
 
-        chartParetoEl.innerHTML = `<svg viewBox="0 0 ${totalW} ${totalH}" style="width:100%; min-width:${Math.min(totalW, 560)}px; height:auto;" class="block">
+        const polySvg = n > 1 ? `<polyline fill="none" stroke="#2563eb" stroke-width="2.2" points="${linePoints}" />` : '';
+
+        chartParetoEl.innerHTML = `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" class="block ${n <= 5 ? 'mx-auto' : ''}">
           ${gridLines}
-          <line x1="${padL}" y1="${padT + plotH}" x2="${totalW - padR}" y2="${padT + plotH}" stroke="#94a3b8" stroke-width="1" />
+          <line x1="${padL}" y1="${padT + plotH}" x2="${totalW - padR}" y2="${padT + plotH}" stroke="#94a3b8" stroke-width="1.2" />
           ${barsSvg}
-          <polyline fill="none" stroke="#2563eb" stroke-width="2" points="${linePoints}" />
+          ${polySvg}
           ${dotsSvg}
         </svg>`;
       }
@@ -1091,8 +1263,8 @@
 
     function getFilteredMonitoringRecords() {
       const q = (document.getElementById('searchData').value || '').toLowerCase();
-      const fStore = document.getElementById('monFilterStore').value;
-      const fItem = document.getElementById('monFilterItem').value;
+      const fStores = msState.monStore.selected;
+      const fItems = msState.monItem.selected;
       const fStatus = document.getElementById('filterStatus').value;
 
       return records.filter(r => {
@@ -1102,8 +1274,8 @@
         const st = getStatusNormalized(r);
 
         const matchQ = store.toLowerCase().includes(q) || pic.toLowerCase().includes(q) || item.toLowerCase().includes(q);
-        const matchStore = (fStore === 'ALL' || store === fStore);
-        const matchItem = (fItem === 'ALL' || item === fItem);
+        const matchStore = (fStores.size === 0 || fStores.has(store));
+        const matchItem = (fItems.size === 0 || fItems.has(item));
         const matchStatus = (fStatus === 'ALL' || st === fStatus);
         return matchQ && matchStore && matchItem && matchStatus;
       });
